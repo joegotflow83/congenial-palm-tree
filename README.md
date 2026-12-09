@@ -9,3 +9,4 @@ protection. Nothing here matters.
   - `test` checks formatting, then runs `go vet` and `go test`.
   - `gate` fails while a file named `.ci-fail` is in the tree, so a test can
     turn a branch red and green again with one commit.
+Stage 2 change A.
