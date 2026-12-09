@@ -1,0 +1,28 @@
+name: ci
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...
+  gate:
+    # Fails on purpose while a file named .ci-fail is in the tree, so a test
+    # can turn a branch red and green again with one commit.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          if [ -f .ci-fail ]; then
+            echo "failing on purpose, .ci-fail is present"
+            exit 1
+          fi
