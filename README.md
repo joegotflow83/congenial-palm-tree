@@ -10,3 +10,5 @@ protection. Nothing here matters.
   - `gate` fails while a file named `.ci-fail` is in the tree, so a test can
     turn a branch red and green again with one commit.
 Stage 2 change A.
+
+Stage 2 external-check probe.
