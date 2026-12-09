@@ -90,3 +90,4 @@ func Top(r io.Reader, n int) ([]WordCount, error) {
 	return out, nil
 }
 // Stage 2 change B.
+// Stage 2 change B, second commit.
