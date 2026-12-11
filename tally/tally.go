@@ -95,7 +95,7 @@ func Top(r io.Reader, n, minLen int, exclude []string) ([]WordCount, error) {
 func countWords(r io.Reader, minLen int, exclude []string) (map[string]int, error) {
 	skip := make(map[string]bool, len(exclude))
 	for _, e := range exclude {
-		skip[normalize(strings.TrimSpace(e))] = true
+		skip[excludeKey(e)] = true
 	}
 	counts := map[string]int{}
 	add := func(word []byte) {
@@ -123,6 +123,19 @@ func countWords(r io.Reader, minLen int, exclude []string) (map[string]int, erro
 		// An invalid byte arrives as U+FFFD, which ToLower would make of it anyway.
 		word = utf8.AppendRune(word, c)
 	}
+}
+
+// excludeKey turns an -exclude entry into the form countWords compares
+// words in: spaces and punctuation trimmed from either end, in lower case.
+// Entries come from the command line once, so a plain byte loop is enough.
+func excludeKey(e string) string {
+	b := []byte(strings.Trim(e, " \t.,;:!?\"'()"))
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
 }
 
 // normalize returns word in the form it is counted and compared in: punctuation
