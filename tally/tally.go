@@ -66,16 +66,8 @@ type WordCount struct {
 // punctuation is dropped, and minLen <= 0 keeps every word. n <= 0 returns
 // every word that is kept.
 func Top(r io.Reader, n, minLen int) ([]WordCount, error) {
-	counts := map[string]int{}
-	sc := bufio.NewScanner(r)
-	sc.Split(bufio.ScanWords)
-	for sc.Scan() {
-		w := strings.ToLower(strings.TrimFunc(sc.Text(), unicode.IsPunct))
-		if w != "" && utf8.RuneCountInString(w) >= minLen {
-			counts[w]++
-		}
-	}
-	if err := sc.Err(); err != nil {
+	counts, err := countWords(r, minLen)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]WordCount, 0, len(counts))
@@ -92,6 +84,37 @@ func Top(r io.Reader, n, minLen int) ([]WordCount, error) {
 		out = out[:n]
 	}
 	return out, nil
+}
+
+// countWords reads r to the end and counts the words that [Top] keeps. A word
+// may be of any length, which rules out [bufio.Scanner] and its token limit.
+func countWords(r io.Reader, minLen int) (map[string]int, error) {
+	counts := map[string]int{}
+	add := func(word []byte) {
+		w := strings.ToLower(strings.TrimFunc(string(word), unicode.IsPunct))
+		if w != "" && utf8.RuneCountInString(w) >= minLen {
+			counts[w]++
+		}
+	}
+	br := bufio.NewReader(r)
+	var word []byte
+	for {
+		c, _, err := br.ReadRune()
+		if err == io.EOF {
+			add(word)
+			return counts, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if unicode.IsSpace(c) {
+			add(word)
+			word = word[:0]
+			continue
+		}
+		// An invalid byte arrives as U+FFFD, which ToLower would make of it anyway.
+		word = utf8.AppendRune(word, c)
+	}
 }
 
 // Stage 2 change B.
