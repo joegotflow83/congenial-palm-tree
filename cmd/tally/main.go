@@ -3,11 +3,17 @@
 //
 // Usage:
 //
-//	tally [-top n] [-min n] [file ...]
+//	tally [-top n] [-min n] [-exclude words] [file ...]
 //
 // With -min n, -top leaves out words shorter than n characters (runes), counted
 // after the punctuation at either end is dropped. It changes only the word
 // list, not the line, word and byte counts. The default, 0, keeps every word.
+//
+// With -exclude words, a comma-separated list, -top leaves out the listed
+// words. They are matched in lower case with punctuation at either end dropped,
+// so -exclude The also leaves out "the." and "THE". Spaces around the commas are
+// allowed (quote the list in a shell) and empty entries are ignored. It changes
+// only the word list, and works with or without -min.
 package main
 
 import (
@@ -16,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"example.com/palm/tally"
 )
@@ -23,16 +30,18 @@ import (
 func main() {
 	top := flag.Int("top", 0, "also list the `n` most frequent words")
 	minLen := flag.Int("min", 0, "with -top, leave out words shorter than `n` characters")
+	exclude := flag.String("exclude", "", "with -top, leave out the words in the comma-separated `list`")
 	flag.Parse()
-	if err := run(os.Stdout, os.Stdin, flag.Args(), *top, *minLen); err != nil {
+	if err := run(os.Stdout, os.Stdin, flag.Args(), *top, *minLen, *exclude); err != nil {
 		fmt.Fprintln(os.Stderr, "tally:", err)
 		os.Exit(1)
 	}
 }
 
-func run(w io.Writer, stdin io.Reader, files []string, top, minLen int) error {
+func run(w io.Writer, stdin io.Reader, files []string, top, minLen int, exclude string) error {
+	excluded := strings.Split(exclude, ",")
 	if len(files) == 0 {
-		return report(w, stdin, "", top, minLen)
+		return report(w, stdin, "", top, minLen, excluded)
 	}
 	var total tally.Stats
 	for _, name := range files {
@@ -48,7 +57,7 @@ func run(w io.Writer, stdin io.Reader, files []string, top, minLen int) error {
 	}
 	if top > 0 {
 		for _, name := range files {
-			if err := printTop(w, name, top, minLen); err != nil {
+			if err := printTop(w, name, top, minLen, excluded); err != nil {
 				return err
 			}
 		}
@@ -57,7 +66,7 @@ func run(w io.Writer, stdin io.Reader, files []string, top, minLen int) error {
 }
 
 // report counts stdin. It is read once, so -top is worked out from a copy.
-func report(w io.Writer, r io.Reader, name string, top, minLen int) error {
+func report(w io.Writer, r io.Reader, name string, top, minLen int, exclude []string) error {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return err
@@ -70,7 +79,7 @@ func report(w io.Writer, r io.Reader, name string, top, minLen int) error {
 	if top <= 0 {
 		return nil
 	}
-	words, err := tally.Top(bytes.NewReader(data), top, minLen)
+	words, err := tally.Top(bytes.NewReader(data), top, minLen, exclude)
 	if err != nil {
 		return err
 	}
@@ -87,13 +96,13 @@ func countFile(name string) (tally.Stats, error) {
 	return tally.Count(f)
 }
 
-func printTop(w io.Writer, name string, n, minLen int) error {
+func printTop(w io.Writer, name string, n, minLen int, exclude []string) error {
 	f, err := os.Open(name)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	words, err := tally.Top(f, n, minLen)
+	words, err := tally.Top(f, n, minLen, exclude)
 	if err != nil {
 		return err
 	}
