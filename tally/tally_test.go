@@ -39,7 +39,7 @@ func TestAdd(t *testing.T) {
 
 func TestTop(t *testing.T) {
 	in := "The cat saw the dog. The dog ran; a cat sat."
-	got, err := Top(strings.NewReader(in), 3, 0)
+	got, err := Top(strings.NewReader(in), 3, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestTop(t *testing.T) {
 }
 
 func TestTopAll(t *testing.T) {
-	got, err := Top(strings.NewReader("b a b"), 0, 0)
+	got, err := Top(strings.NewReader("b a b"), 0, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,12 +74,35 @@ func TestTopMinLen(t *testing.T) {
 		{"negative keeps all", "b a b", 0, -1, []WordCount{{"b", 2}, {"a", 1}}},
 	}
 	for _, tt := range tests {
-		got, err := Top(strings.NewReader(tt.in), tt.n, tt.minLen)
+		got, err := Top(strings.NewReader(tt.in), tt.n, tt.minLen, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
 		if !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: Top(%q, %d, %d) = %v, want %v", tt.name, tt.in, tt.n, tt.minLen, got, tt.want)
+		}
+	}
+}
+
+func TestTopExclude(t *testing.T) {
+	tests := []struct {
+		name      string
+		in        string
+		n, minLen int
+		exclude   []string
+		want      []WordCount
+	}{
+		{"entries normalized", "The the THE. then and", 0, 0, []string{" The ", "", "AND,"}, []WordCount{{"then", 1}}},
+		{"excluded before cut", "a a a b b c", 2, 0, []string{"a"}, []WordCount{{"b", 2}, {"c", 1}}},
+		{"with minLen", "to to oak elm", 0, 3, []string{"elm"}, []WordCount{{"oak", 1}}},
+	}
+	for _, tt := range tests {
+		got, err := Top(strings.NewReader(tt.in), tt.n, tt.minLen, tt.exclude)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: Top(%q, %d, %d, %q) = %v, want %v", tt.name, tt.in, tt.n, tt.minLen, tt.exclude, got, tt.want)
 		}
 	}
 }
@@ -95,7 +118,7 @@ func TestTopLongWord(t *testing.T) {
 		{"twice", "z " + long + " b b " + long, []WordCount{{"b", 2}, {long, 2}, {"z", 1}}},
 	}
 	for _, tt := range tests {
-		got, err := Top(strings.NewReader(tt.in), 0, 0)
+		got, err := Top(strings.NewReader(tt.in), 0, 0, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
@@ -118,7 +141,7 @@ func TestTopSplitting(t *testing.T) {
 		{"truncated rune at end", "a \xe3\x80", []WordCount{{"a", 1}, {"\ufffd\ufffd", 1}}},
 	}
 	for _, tt := range tests {
-		got, err := Top(strings.NewReader(tt.in), 0, 0)
+		got, err := Top(strings.NewReader(tt.in), 0, 0, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
@@ -130,7 +153,7 @@ func TestTopSplitting(t *testing.T) {
 
 func TestTopReadError(t *testing.T) {
 	want := errors.New("boom")
-	if _, err := Top(iotest.ErrReader(want), 0, 0); !errors.Is(err, want) {
+	if _, err := Top(iotest.ErrReader(want), 0, 0, nil); !errors.Is(err, want) {
 		t.Errorf("Top error = %v, want %v", err, want)
 	}
 }

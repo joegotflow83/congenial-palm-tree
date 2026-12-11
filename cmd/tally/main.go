@@ -70,7 +70,7 @@ func report(w io.Writer, r io.Reader, name string, top, minLen int) error {
 	if top <= 0 {
 		return nil
 	}
-	words, err := tally.Top(bytes.NewReader(data), top, minLen)
+	words, err := tally.Top(bytes.NewReader(data), top, minLen, nil)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func printTop(w io.Writer, name string, n, minLen int) error {
 		return err
 	}
 	defer f.Close()
-	words, err := tally.Top(f, n, minLen)
+	words, err := tally.Top(f, n, minLen, nil)
 	if err != nil {
 		return err
 	}
