@@ -3,7 +3,11 @@
 //
 // Usage:
 //
-//	tally [-top n] [file ...]
+//	tally [-top n] [-min n] [file ...]
+//
+// With -min n, -top leaves out words shorter than n characters (runes), counted
+// after the punctuation at either end is dropped. It changes only the word
+// list, not the line, word and byte counts. The default, 0, keeps every word.
 package main
 
 import (
@@ -18,16 +22,17 @@ import (
 
 func main() {
 	top := flag.Int("top", 0, "also list the `n` most frequent words")
+	minLen := flag.Int("min", 0, "with -top, leave out words shorter than `n` characters")
 	flag.Parse()
-	if err := run(os.Stdout, os.Stdin, flag.Args(), *top); err != nil {
+	if err := run(os.Stdout, os.Stdin, flag.Args(), *top, *minLen); err != nil {
 		fmt.Fprintln(os.Stderr, "tally:", err)
 		os.Exit(1)
 	}
 }
 
-func run(w io.Writer, stdin io.Reader, files []string, top int) error {
+func run(w io.Writer, stdin io.Reader, files []string, top, minLen int) error {
 	if len(files) == 0 {
-		return report(w, stdin, "", top)
+		return report(w, stdin, "", top, minLen)
 	}
 	var total tally.Stats
 	for _, name := range files {
@@ -43,7 +48,7 @@ func run(w io.Writer, stdin io.Reader, files []string, top int) error {
 	}
 	if top > 0 {
 		for _, name := range files {
-			if err := printTop(w, name, top); err != nil {
+			if err := printTop(w, name, top, minLen); err != nil {
 				return err
 			}
 		}
@@ -52,7 +57,7 @@ func run(w io.Writer, stdin io.Reader, files []string, top int) error {
 }
 
 // report counts stdin. It is read once, so -top is worked out from a copy.
-func report(w io.Writer, r io.Reader, name string, top int) error {
+func report(w io.Writer, r io.Reader, name string, top, minLen int) error {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return err
@@ -65,7 +70,7 @@ func report(w io.Writer, r io.Reader, name string, top int) error {
 	if top <= 0 {
 		return nil
 	}
-	words, err := tally.Top(bytes.NewReader(data), top)
+	words, err := tally.Top(bytes.NewReader(data), top, minLen)
 	if err != nil {
 		return err
 	}
@@ -82,13 +87,13 @@ func countFile(name string) (tally.Stats, error) {
 	return tally.Count(f)
 }
 
-func printTop(w io.Writer, name string, n int) error {
+func printTop(w io.Writer, name string, n, minLen int) error {
 	f, err := os.Open(name)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	words, err := tally.Top(f, n)
+	words, err := tally.Top(f, n, minLen)
 	if err != nil {
 		return err
 	}

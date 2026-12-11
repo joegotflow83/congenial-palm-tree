@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Stats holds the counts for one input.
@@ -60,14 +61,17 @@ type WordCount struct {
 
 // Top returns the n most frequent words in r, most frequent first, with ties
 // in alphabetical order. Words are compared in lower case, and punctuation at
-// either end of a word is dropped. n <= 0 returns every word.
-func Top(r io.Reader, n int) ([]WordCount, error) {
+// either end of a word is dropped. Words shorter than minLen are left out
+// before the first n are taken; length is counted in runes after the
+// punctuation is dropped, and minLen <= 0 keeps every word. n <= 0 returns
+// every word that is kept.
+func Top(r io.Reader, n, minLen int) ([]WordCount, error) {
 	counts := map[string]int{}
 	sc := bufio.NewScanner(r)
 	sc.Split(bufio.ScanWords)
 	for sc.Scan() {
 		w := strings.ToLower(strings.TrimFunc(sc.Text(), unicode.IsPunct))
-		if w != "" {
+		if w != "" && utf8.RuneCountInString(w) >= minLen {
 			counts[w]++
 		}
 	}
