@@ -1,9 +1,11 @@
 package tally
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 func TestCount(t *testing.T) {
@@ -79,5 +81,56 @@ func TestTopMinLen(t *testing.T) {
 		if !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: Top(%q, %d, %d) = %v, want %v", tt.name, tt.in, tt.n, tt.minLen, got, tt.want)
 		}
+	}
+}
+
+func TestTopLongWord(t *testing.T) {
+	long := strings.Repeat("x", 5<<20)
+	tests := []struct {
+		name string
+		in   string
+		want []WordCount
+	}{
+		{"once", "b b " + long + " a", []WordCount{{"b", 2}, {"a", 1}, {long, 1}}},
+		{"twice", "z " + long + " b b " + long, []WordCount{{"b", 2}, {long, 2}, {"z", 1}}},
+	}
+	for _, tt := range tests {
+		got, err := Top(strings.NewReader(tt.in), 0, 0)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		// The words are too long to print on failure.
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: Top returned %d words, not the %d wanted with their counts", tt.name, len(got), len(tt.want))
+		}
+	}
+}
+
+func TestTopSplitting(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want []WordCount
+	}{
+		{"non-ASCII spaces", "a\u00a0b\u3000a", []WordCount{{"a", 2}, {"b", 1}}},
+		{"no final newline", "a\nlast", []WordCount{{"a", 1}, {"last", 1}}},
+		{"invalid UTF-8", "a\xffb", []WordCount{{"a\ufffdb", 1}}},
+		{"truncated rune at end", "a \xe3\x80", []WordCount{{"a", 1}, {"\ufffd\ufffd", 1}}},
+	}
+	for _, tt := range tests {
+		got, err := Top(strings.NewReader(tt.in), 0, 0)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: Top(%q) = %q, want %q", tt.name, tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestTopReadError(t *testing.T) {
+	want := errors.New("boom")
+	if _, err := Top(iotest.ErrReader(want), 0, 0); !errors.Is(err, want) {
+		t.Errorf("Top error = %v, want %v", err, want)
 	}
 }

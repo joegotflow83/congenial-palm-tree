@@ -81,3 +81,29 @@ func TestRunFilesMinLen(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", out.String(), want)
 	}
 }
+
+func TestRunLongWord(t *testing.T) {
+	long := strings.Repeat("x", 100000)
+	path := filepath.Join(t.TempDir(), "blob.txt")
+	if err := os.WriteFile(path, []byte(long), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name  string
+		files []string
+		want  string
+	}{
+		{"stdin", nil, "      0       1  100000\n      1 " + long + "\n"},
+		{"file", []string{path}, "      0       1  100000 " + path + "\n" + path + ":\n      1 " + long + "\n"},
+	}
+	for _, tt := range tests {
+		var out strings.Builder
+		if err := run(&out, strings.NewReader(long), tt.files, 3, 0); err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		// The output is too long to print on failure.
+		if out.String() != tt.want {
+			t.Errorf("%s: got %d bytes of output, want %d", tt.name, out.Len(), len(tt.want))
+		}
+	}
+}
