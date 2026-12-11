@@ -95,6 +95,9 @@ func TestTopExclude(t *testing.T) {
 		{"entries normalized", "The the THE. then and", 0, 0, []string{" The ", "", "AND,"}, []WordCount{{"then", 1}}},
 		{"excluded before cut", "a a a b b c", 2, 0, []string{"a"}, []WordCount{{"b", 2}, {"c", 1}}},
 		{"with minLen", "to to oak elm", 0, 3, []string{"elm"}, []WordCount{{"oak", 1}}},
+		{"non-ASCII entry", "über ÜBER cat", 0, 0, []string{"Über"}, []WordCount{{"cat", 1}}},
+		{"bracketed entry", "the cat", 0, 0, []string{"[the]"}, []WordCount{{"cat", 1}}},
+		{"entry with trailing dash", "the cat", 0, 0, []string{"the-"}, []WordCount{{"cat", 1}}},
 	}
 	for _, tt := range tests {
 		got, err := Top(strings.NewReader(tt.in), tt.n, tt.minLen, tt.exclude)
